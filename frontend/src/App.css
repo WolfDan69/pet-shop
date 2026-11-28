@@ -37,3 +37,36 @@
 .info-card p {
   margin-bottom: 0;
 }
+
+.site-nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 20px;
+}
+
+.site-nav a {
+  padding: 8px 12px;
+  border-radius: 6px;
+  color: #ffffff;
+  text-decoration: none;
+}
+
+.site-nav a:hover {
+  background-color: #1b4934;
+}
+
+.site-nav a.active {
+  color: #245c43;
+  background-color: #ffffff;
+  font-weight: 700;
+}
+
+.site-nav a:focus-visible {
+  outline: 2px solid #ffffff;
+  outline-offset: 3px;
+}
+
+.page a {
+  color: #245c43;
+}

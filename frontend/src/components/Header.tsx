@@ -1,3 +1,5 @@
+import { NavLink } from 'react-router'
+
 function Header() {
   return (
     <header className="site-header">
@@ -6,6 +8,14 @@ function Header() {
         <p className="site-description">
           Товары для питомцев и помощь животным
         </p>
+
+        <nav className="site-nav" aria-label="Основная навигация">
+          <NavLink to="/" end>
+            Каталог
+          </NavLink>
+          <NavLink to="/cart">Корзина</NavLink>
+          <NavLink to="/charities">Помощь животным</NavLink>
+        </nav>
       </div>
     </header>
   )
