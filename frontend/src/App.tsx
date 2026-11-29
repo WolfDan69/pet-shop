@@ -9,6 +9,7 @@ import NotFoundPage from './pages/NotFoundPage'
 import type { Product } from './types/product'
 import type { CartItem } from './types/cart'
 import { loadCart, saveCart } from './utils/cartStorage'
+import CheckoutPage from './pages/CheckoutPage'
 import './App.css'
 
 function App() {
@@ -73,6 +74,15 @@ useEffect(() => {
           }
         />
         <Route path="/charities" element={<CharitiesPage />} />
+        <Route
+          path="/checkout"
+          element={
+            <CheckoutPage
+              items={cart}
+              onClearCart={() => setCart([])}
+            />
+          }
+        />
         <Route path="*" element={<NotFoundPage />} />
       </Routes>
     </BrowserRouter>

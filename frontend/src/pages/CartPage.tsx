@@ -116,6 +116,15 @@ function CartPage({
             Итого: {total.toLocaleString('ru-RU')} ₽
           </Typography>
 
+          <Button
+            component={RouterLink}
+            to="/checkout"
+            variant="contained"
+            sx={{ mt: 3, mr: 2 }}
+          >
+            Оформить заказ
+          </Button>
+
           <Button component={RouterLink} to="/" sx={{ mt: 2 }}>
             Продолжить покупки
           </Button>
