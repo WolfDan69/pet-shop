@@ -11,6 +11,9 @@ dist/
 .venv/
 __pycache__/
 *.pyc
+.pytest_cache/
+.coverage
+htmlcov/
 
 # Настройки редакторов
 .idea/
