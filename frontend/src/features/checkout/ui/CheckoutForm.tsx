@@ -10,11 +10,11 @@ import TextField from '@mui/material/TextField'
 import Typography from '@mui/material/Typography'
 import CircularProgress from '@mui/material/CircularProgress'
 import type { CartItem } from '../../../entities/cart/model/cart'
-import { cartSubtotal } from '../../../entities/cart/model/cart'
 import { useCharities } from '../../../entities/charity/api/useCharities'
 import type { OrderReceipt } from '../../../entities/order/model/order'
 import { createReceipt } from '../../../entities/order/lib/createReceipt'
-import { formatMoney, parseMoney, toCents } from '../../../shared/lib/money'
+import { calculateOrderTotals } from '../../../entities/order/model/totals'
+import { formatMoney, parseMoney } from '../../../shared/lib/money'
 import { AsyncState } from '../../../shared/ui/AsyncState'
 import { validateCheckout } from '../model/validation'
 import type { CheckoutErrors, CheckoutValues } from '../model/validation'
@@ -31,10 +31,9 @@ export function CheckoutForm({ items, onPlaced }: Props) {
   const inFlight = useRef<AbortController | null>(null)
   const form = useRef<HTMLFormElement>(null)
   useEffect(() => () => { inFlight.current?.abort() }, [])
-  const subtotal = cartSubtotal(items)
   const donation = parseMoney(values.donation)
   const wantsDonation = donation !== null && donation > 0
-  const total = (toCents(subtotal) + toCents(donation ?? 0)) / 100
+  const { subtotal, total } = calculateOrderTotals(items, donation ?? 0)
 
   function change(field: keyof CheckoutValues, value: string) {
     setValues((current) => ({ ...current, [field]: value }))
@@ -56,7 +55,7 @@ export function CheckoutForm({ items, onPlaced }: Props) {
     setErrors(next)
     if (Object.keys(next).length > 0) {
       const firstField = Object.keys(next)[0]
-      form.current?.querySelector<HTMLElement>(`[name="${firstField}"]`)?.focus()
+      form.current?.querySelector<HTMLElement>(`#${firstField}`)?.focus()
       return
     }
     if (items.length === 0) return
@@ -87,13 +86,13 @@ export function CheckoutForm({ items, onPlaced }: Props) {
           ['email', 'Email', 'email'],
           ['address', 'Адрес доставки', 'street-address'],
         ] as const).map(([field, label, autoComplete]) => (
-          <TextField key={field} name={field} label={label} autoComplete={autoComplete}
+          <TextField key={field} id={field} name={field} label={label} autoComplete={autoComplete}
             type={field === 'email' ? 'email' : 'text'} required disabled={submitting}
             value={values[field]} onChange={(event) => change(field, event.target.value)} onBlur={() => blur(field)}
             error={Boolean(errors[field])} helperText={errors[field]} />
         ))}
         <Typography component="h2" variant="h6">Помощь животным</Typography>
-        <TextField name="donation" label="Пожертвование, ₽" value={values.donation} disabled={submitting}
+        <TextField id="donation" name="donation" label="Пожертвование, ₽" value={values.donation} disabled={submitting}
           slotProps={{ htmlInput: { inputMode: 'decimal' } }}
           onChange={(event) => change('donation', event.target.value)} onBlur={() => blur('donation')}
           error={Boolean(errors.donation)} helperText={errors.donation ?? 'Необязательно. Оставьте 0 или пустое поле, чтобы оформить без пожертвования.'} />
@@ -103,7 +102,7 @@ export function CheckoutForm({ items, onPlaced }: Props) {
             {!charities.isPending && !charities.isError && charities.data?.length === 0 && (
               <Alert severity="info">Сейчас нет организаций для пожертвования. Можно оформить заказ без него, указав 0 ₽.</Alert>
             )}
-            <TextField fullWidth select name="charityId" label="Благотворительная организация" required
+            <TextField fullWidth select id="charityId" name="charityId" label="Благотворительная организация" required
               disabled={submitting || charities.isPending || charities.isError || charities.data?.length === 0}
               value={values.charityId} onChange={(event) => change('charityId', event.target.value)} onBlur={() => blur('charityId')}
               error={Boolean(errors.charityId)} helperText={errors.charityId}>

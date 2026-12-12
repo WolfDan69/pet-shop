@@ -9,9 +9,12 @@ export async function fetchDemo(path: string, signal?: AbortSignal): Promise<unk
   }
 }
 
-export function readCollection<T>(data: unknown, guard: (item: unknown) => item is T): T[] {
+export function readCollection<T extends { id: string | number }>(data: unknown, guard: (item: unknown) => item is T): T[] {
   if (!Array.isArray(data) || !data.every(guard)) {
     throw new Error('Получены некорректные данные. Попробуйте загрузить их снова.')
+  }
+  if (new Set(data.map((item) => item.id)).size !== data.length) {
+    throw new Error('В загруженных данных повторяются идентификаторы. Попробуйте загрузить их снова.')
   }
   return data
 }

@@ -1,6 +1,7 @@
 import { test, expect } from '@playwright/test'
 import type { Page, TestInfo } from '@playwright/test'
 import path from 'node:path'
+import { readFileSync } from 'node:fs'
 
 async function screenshot(page: Page, name: string, info: TestInfo) {
   if (process.env.UPDATE_SCREENSHOTS) await page.screenshot({
@@ -118,6 +119,7 @@ test('checkout field validation, donation, pending submission and saved receipt'
   await page.getByLabel('Пожертвование, ₽').fill('100,50')
   await page.getByRole('button', { name: 'Оформить учебный заказ' }).click()
   await expect(page.getByText('Выберите организацию для пожертвования.')).toBeVisible()
+  await expect(page.getByRole('combobox', { name: 'Благотворительная организация' })).toBeFocused()
   await page.getByLabel('Пожертвование, ₽').fill('0')
   await expect(page.getByText('Выберите организацию для пожертвования.')).toHaveCount(0)
   await expect(page.getByText('Проверьте выделенные поля формы.')).toHaveCount(0)
@@ -225,4 +227,45 @@ test('storage denial shows a warning but cart stays usable', async ({ page }) =>
   await expect(page.getByText(/Браузер не разрешает сохранить корзину/)).toBeVisible()
   await page.getByRole('navigation').getByRole('link', { name: 'Корзина (1)' }).click()
   await expect(page.getByText('1 шт.', { exact: true })).toBeVisible()
+})
+
+test('invalid history state is ignored instead of breaking confirmation', async ({ page }) => {
+  const errors: string[] = []
+  page.on('pageerror', (error) => errors.push(error.message))
+  await page.goto('/order-success')
+  await page.evaluate(() => {
+    history.replaceState({ usr: { receipt: { id: 'incomplete' } }, key: 'audit', idx: 0 }, '', '/order-success')
+  })
+  await page.reload()
+  await expect(page.getByText('Нет данных о заказе')).toBeVisible()
+  expect(errors).toEqual([])
+})
+
+test('inconsistent stored receipt does not display incorrect totals', async ({ page }) => {
+  const products = JSON.parse(readFileSync('public/demo/products.json', 'utf8'))
+  await page.goto('/')
+  await page.evaluate((product) => {
+    sessionStorage.setItem('pet-shop-last-order-v1', JSON.stringify({
+      id: 'inconsistent', createdAt: new Date().toISOString(), items: [{ product, quantity: 1 }],
+      subtotal: 1, total: 1, donation: 0, charityName: null,
+    }))
+  }, products[0])
+  await page.goto('/order-success')
+  await expect(page.getByText('Нет данных о заказе')).toBeVisible()
+})
+
+test('duplicate data identifiers show an error and support retry', async ({ page }) => {
+  for (const [file, routePath, count] of [['products.json', '/', 3], ['charities.json', '/charities', 2]] as const) {
+    const records = JSON.parse(readFileSync(`public/demo/${file}`, 'utf8'))
+    let duplicate = true
+    await page.route(`**/demo/${file}`, (route) => duplicate
+      ? route.fulfill({ json: [records[0], records[0]] })
+      : route.continue())
+    await page.goto(routePath)
+    await expect(page.getByText(/повторяются идентификаторы/)).toBeVisible()
+    duplicate = false
+    await page.getByRole('button', { name: 'Повторить' }).click()
+    await expect(page.getByRole('article')).toHaveCount(count)
+    await page.unroute(`**/demo/${file}`)
+  }
 })

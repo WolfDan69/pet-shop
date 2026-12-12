@@ -6,6 +6,7 @@ import Typography from '@mui/material/Typography'
 import { useProducts } from '../entities/product/api/useProducts'
 import { ProductCard } from '../entities/product/ui/ProductCard'
 import { CatalogFilters } from '../features/catalog-filter/ui/CatalogFilters'
+import { filterProducts } from '../features/catalog-filter/model/filterProducts'
 import { AddToCartButton } from '../features/cart/ui/AddToCartButton'
 import { Page } from '../shared/ui/Page'
 import { AsyncState } from '../shared/ui/AsyncState'
@@ -18,10 +19,14 @@ export default function CatalogPage() {
   const category = params.get('category') ?? ''
   const data = products.data ?? []
   const categories = [...new Set(data.map((product) => product.category))]
-  const visible = data.filter((product) => (!category || product.category === category)
-    && `${product.name} ${product.description}`.toLocaleLowerCase('ru').includes(search.trim().toLocaleLowerCase('ru')))
+  const visible = filterProducts(data, search, category)
   function filter(key: string, value: string) {
-    setParams((current) => { const next = new URLSearchParams(current); if (value) next.set(key, value); else next.delete(key); return next }, { replace: true })
+    setParams((current) => {
+      const next = new URLSearchParams(current)
+      if (value) next.set(key, value)
+      else next.delete(key)
+      return next
+    }, { replace: true })
   }
   return (
     <Page title="Каталог товаров">

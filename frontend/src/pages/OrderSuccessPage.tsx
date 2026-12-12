@@ -5,21 +5,24 @@ import Button from '@mui/material/Button'
 import Stack from '@mui/material/Stack'
 import Typography from '@mui/material/Typography'
 import { loadReceipt } from '../entities/order/lib/receiptStorage'
-import type { OrderReceipt } from '../entities/order/model/order'
+import { isOrderReceipt } from '../entities/order/model/order'
+import { isRecord } from '../shared/lib/guards'
 import { formatMoney } from '../shared/lib/money'
 import { Page } from '../shared/ui/Page'
 import { EmptyState } from '../shared/ui/EmptyState'
 
 export default function OrderSuccessPage() {
   const location = useLocation()
-  const state = location.state as { receipt?: OrderReceipt; persisted?: boolean } | null
-  const order = state?.receipt ?? loadReceipt()
+  const state: unknown = location.state
+  const receipt = isRecord(state) ? state.receipt : null
+  const order = isOrderReceipt(receipt) ? receipt : loadReceipt()
+  const persistenceFailed = isRecord(state) && state.persisted === false
   return (
     <Page title={order ? 'Учебный заказ оформлен' : 'Подтверждение заказа'}>
       {!order ? <EmptyState title="Нет данных о заказе"><Button component={Link} to="/">Вернуться в каталог</Button></EmptyState>
         : <Stack spacing={3}>
           <Alert severity="success">Сценарий оформления завершён. Реальная оплата и перечисление пожертвования не выполнялись.</Alert>
-          {state?.persisted === false && <Alert severity="warning">Браузер не разрешает сохранить подтверждение. После обновления страницы оно может быть недоступно.</Alert>}
+          {persistenceFailed && <Alert severity="warning">Браузер не разрешает сохранить подтверждение. После обновления страницы оно может быть недоступно.</Alert>}
           <Paper variant="outlined" sx={{ p: 3 }}>
             <Stack spacing={2}>
               <Typography sx={{ overflowWrap: 'anywhere' }}>Номер: {order.id}</Typography>

@@ -1,4 +1,6 @@
 import type { Product } from '../../product/model/product'
+import { isProduct } from '../../product/model/product'
+import { isRecord } from '../../../shared/lib/guards'
 import { toCents } from '../../../shared/lib/money'
 
 export const MAX_QUANTITY = 10_000
@@ -9,6 +11,12 @@ export type CartAction =
   | { type: 'change'; productId: number; delta: number }
   | { type: 'remove'; productId: number }
   | { type: 'clear' }
+
+export function isCartItem(value: unknown): value is CartItem {
+  return isRecord(value) && isProduct(value.product)
+    && typeof value.quantity === 'number' && Number.isInteger(value.quantity)
+    && value.quantity > 0 && value.quantity <= MAX_QUANTITY
+}
 
 export function cartReducer(state: Quantities, action: CartAction): Quantities {
   if (action.type === 'clear') return {}
