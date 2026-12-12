@@ -1,0 +1,48 @@
+import { test, expect } from '@playwright/test'
+import { cartReducer, cartSubtotal, MAX_QUANTITY } from '../src/entities/cart/model/cart'
+import { parseMoney } from '../src/shared/lib/money'
+import { validateCheckout } from '../src/features/checkout/model/validation'
+import type { CheckoutValues } from '../src/features/checkout/model/validation'
+import { readCollection } from '../src/shared/api/demoClient'
+import { isProduct } from '../src/entities/product/model/product'
+
+const product = { id: 1, name: 'Корм', category: 'Корма', description: 'Описание', price: 0.1 }
+const valid: CheckoutValues = { customerName: 'Иван', email: 'buyer@example.com', address: 'Улица, 1', donation: '0', charityId: '' }
+const charity = { id: 'demo', name: 'Приют', description: 'Описание', activities: 'Помощь', needs: [] }
+
+test('cart quantities stay bounded and transitions do not mutate old state', () => {
+  const initial = { '1': 1 }
+  expect(cartReducer(initial, { type: 'add', productId: 1 })).toEqual({ '1': 2 })
+  expect(initial).toEqual({ '1': 1 })
+  expect(cartReducer(initial, { type: 'change', productId: 1, delta: -1 })).toEqual(initial)
+  expect(cartReducer({ '1': MAX_QUANTITY }, { type: 'add', productId: 1 })).toEqual({ '1': MAX_QUANTITY })
+  expect(cartReducer(initial, { type: 'remove', productId: 1 })).toEqual({})
+  expect(cartReducer(initial, { type: 'clear' })).toEqual({})
+  expect(cartSubtotal([{ product, quantity: 3 }])).toBe(0.3)
+})
+
+test('donation parsing accepts kopecks and rejects malformed or oversized amounts', () => {
+  for (const [input, expected] of [['', 0], ['0', 0], ['100,50', 100.5], ['9.99', 9.99]] as const) {
+    expect(parseMoney(input)).toBe(expected)
+  }
+  for (const value of ['-1', 'NaN', 'Infinity', '1e3', '1.001', '10000000000', 'Bad\0']) expect(parseMoney(value)).toBeNull()
+})
+
+test('checkout validates contacts, lengths, nul and organization only when donating', () => {
+  expect(validateCheckout(valid, [])).toEqual({})
+  expect(validateCheckout({ ...valid, customerName: '   ', email: 'bad', address: '' }, [])).toMatchObject({
+    customerName: expect.any(String), email: expect.any(String), address: expect.any(String),
+  })
+  expect(validateCheckout({ ...valid, customerName: 'A'.repeat(121) }, []).customerName).toBeTruthy()
+  expect(validateCheckout({ ...valid, address: 'Bad\0' }, []).address).toBeTruthy()
+  expect(validateCheckout({ ...valid, donation: '10' }, [charity]).charityId).toBeTruthy()
+  expect(validateCheckout({ ...valid, donation: '10', charityId: 'unknown' }, [charity]).charityId).toBeTruthy()
+  expect(validateCheckout({ ...valid, donation: '10,50', charityId: 'demo' }, [charity])).toEqual({})
+  expect(validateCheckout({ ...valid, charityId: 'unknown' }, [])).toEqual({})
+})
+
+test('malformed demo data is rejected instead of crashing the page', () => {
+  expect(() => readCollection({}, isProduct)).toThrow()
+  expect(() => readCollection([{ ...product, price: -1 }], isProduct)).toThrow()
+  expect(readCollection([product], isProduct)).toEqual([product])
+})

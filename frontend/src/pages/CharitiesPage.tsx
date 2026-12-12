@@ -1,3 +1,4 @@
+import { Link } from 'react-router'
 import Alert from '@mui/material/Alert'
 import Box from '@mui/material/Box'
 import Button from '@mui/material/Button'
@@ -5,125 +6,35 @@ import Card from '@mui/material/Card'
 import CardContent from '@mui/material/CardContent'
 import Stack from '@mui/material/Stack'
 import Typography from '@mui/material/Typography'
-import { Link as RouterLink } from 'react-router'
-import { charities } from '../data/charities'
+import { useCharities } from '../entities/charity/api/useCharities'
+import { Page } from '../shared/ui/Page'
+import { AsyncState } from '../shared/ui/AsyncState'
+import { EmptyState } from '../shared/ui/EmptyState'
 
-function CharitiesPage() {
+export default function CharitiesPage() {
+  const charities = useCharities()
   return (
-    <main className="container page">
+    <Page title="Помощь животным">
       <Stack spacing={3}>
-        <Typography
-          component="h1"
-          variant="h4"
-          sx={{ fontWeight: 700 }}
-        >
-          Помощь животным
-        </Typography>
-
-        <Typography>
-          Познакомьтесь с организациями, которым можно помочь
-          при оформлении заказа. Пожертвование добровольное:
-          вы сами выбираете получателя и сумму.
-        </Typography>
-
-        <Alert severity="info">
-          Это учебный проект. Организации, их описания и потребности
-          вымышленные. Реальные пожертвования не принимаются.
-        </Alert>
-
-        <Box
-          sx={{
-            display: 'grid',
-            gridTemplateColumns: {
-              xs: '1fr',
-              md: 'repeat(2, 1fr)',
-            },
-            gap: 3,
-          }}
-        >
-          {charities.map((charity) => (
-            <Card
-              key={charity.id}
-              component="article"
-              variant="outlined"
-            >
-              <CardContent>
-                <Typography
-                  component="h2"
-                  variant="h6"
-                  sx={{ mb: 2, fontWeight: 700 }}
-                >
-                  {charity.name}
-                </Typography>
-
-                <Typography sx={{ mb: 2 }}>
-                  {charity.description}
-                </Typography>
-
-                <Typography sx={{ mb: 2 }}>
-                  <strong>Направление помощи: </strong>
-                  {charity.activities}
-                </Typography>
-
-                <Typography
-                  component="h3"
-                  variant="subtitle1"
-                  sx={{ fontWeight: 700 }}
-                >
-                  Что сейчас нужно
-                </Typography>
-
-                <Box component="ul" sx={{ pl: 3, mb: 0 }}>
-                  {charity.needs.map((need) => (
-                    <Typography
-                      component="li"
-                      key={need}
-                      sx={{ mb: 1 }}
-                    >
-                      {need}
-                    </Typography>
-                  ))}
-                </Box>
-              </CardContent>
-            </Card>
-          ))}
-        </Box>
-
+        <Typography>Познакомьтесь с организациями, которым можно помочь при оформлении заказа. Вы сами выбираете получателя и сумму.</Typography>
+        <Alert severity="info">Это учебный проект. Организации и их потребности вымышленные. Реальные пожертвования не принимаются.</Alert>
+        {charities.isPending || charities.isError ? <AsyncState loading={charities.isPending} error={charities.error} onRetry={() => { void charities.refetch() }} />
+          : !charities.data?.length ? <EmptyState title="Организаций пока нет">Покупки доступны без пожертвования.</EmptyState>
+            : <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', md: 'repeat(2, 1fr)' }, gap: 3 }}>
+              {charities.data.map((charity) => <Card key={charity.id} component="article" variant="outlined"><CardContent>
+                <Typography component="h2" variant="h6" sx={{ mb: 2, fontWeight: 700 }}>{charity.name}</Typography>
+                <Typography sx={{ mb: 2 }}>{charity.description}</Typography>
+                <Typography sx={{ mb: 2 }}><strong>Направление помощи: </strong>{charity.activities}</Typography>
+                <Typography component="h3" variant="subtitle1" sx={{ fontWeight: 700 }}>Что сейчас нужно</Typography>
+                <Box component="ul" sx={{ pl: 3 }}>{charity.needs.map((need, index) => <Typography component="li" key={`${index}-${need}`}>{need}</Typography>)}</Box>
+              </CardContent></Card>)}
+            </Box>}
         <Box component="section">
-          <Typography
-            component="h2"
-            variant="h5"
-            sx={{ mb: 2, fontWeight: 700 }}
-          >
-            Как добавить пожертвование
-          </Typography>
-
-          <Box component="ol" sx={{ pl: 3 }}>
-            <Typography component="li" sx={{ mb: 1 }}>
-              Добавьте товары в корзину.
-            </Typography>
-            <Typography component="li" sx={{ mb: 1 }}>
-              Перейдите к оформлению заказа.
-            </Typography>
-            <Typography component="li" sx={{ mb: 1 }}>
-              Укажите сумму пожертвования и выберите организацию.
-            </Typography>
-            <Typography component="li">
-              Проверьте итоговую сумму перед оформлением.
-            </Typography>
-          </Box>
-
-          <Typography sx={{ mb: 2 }}>
-            Чтобы оформить заказ без пожертвования, оставьте сумму 0 ₽.
-          </Typography>
-
-          <Button component={RouterLink} to="/" variant="contained">
-            Перейти к покупкам
-          </Button>
+          <Typography component="h2" variant="h5" sx={{ mb: 2 }}>Как добавить пожертвование</Typography>
+          <Typography sx={{ mb: 2 }}>Добавьте товары в корзину, перейдите к оформлению, укажите сумму и организацию. Для покупки без пожертвования оставьте 0 ₽.</Typography>
+          <Button component={Link} to="/" variant="contained">Перейти к покупкам</Button>
         </Box>
       </Stack>
-    </main>
+    </Page>
   )
 }
-
-export default CharitiesPage

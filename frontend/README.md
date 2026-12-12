@@ -1,32 +1,161 @@
-# React + TypeScript + Vite
+# Frontend Pet Shop
 
-This template provides a minimal setup to get React working in Vite with HMR and some Oxlint rules.
+React + TypeScript + Vite, Material UI, React Router и TanStack Query.
+Интерфейс работает независимо от backend на демонстрационных JSON-данных.
+Реальная оплата и отправка заказов в PostgreSQL пока не подключены.
 
-Currently, two official plugins are available:
+## Запуск
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+Из папки `frontend` (проверено на Node.js 24.13):
 
-## React Compiler
-
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
-
-## Expanding the Oxlint configuration
-
-If you are developing a production application, we recommend enabling type-aware lint rules by installing `oxlint-tsgolint` and editing `.oxlintrc.json`:
-
-```json
-{
-  "$schema": "./node_modules/oxlint/configuration_schema.json",
-  "plugins": ["react", "typescript", "oxc"],
-  "options": {
-    "typeAware": true
-  },
-  "rules": {
-    "react/rules-of-hooks": "error",
-    "react/only-export-components": ["warn", { "allowConstantExport": true }]
-  }
-}
+```powershell
+npm.cmd ci
+npm.cmd run dev
 ```
 
-See the [Oxlint rules documentation](https://oxc.rs/docs/guide/usage/linter/rules) for the full list of rules and categories.
+Откройте адрес из терминала. Для проверки готовой сборки:
+
+```powershell
+npm.cmd run build
+npm.cmd run preview
+```
+
+## Структура
+
+Используется упрощённое разделение по слоям FSD без обязательных barrel-файлов
+и без дополнительного слоя widgets:
+
+```text
+src/
+  app/
+    App.tsx                  # маршруты, QueryClient и провайдер корзины
+    layout/Header.tsx        # навигация и счётчик корзины
+    theme.ts                 # тема Material UI
+    styles.css               # общий каркас, адаптивность и переходы
+  pages/                     # сборка экранов из нижележащих модулей
+  features/
+    cart/                    # действия с корзиной, store/context и кнопки
+    catalog-filter/          # поиск и выбор категории
+    checkout/
+      model/validation.ts    # типизированные значения и ошибки формы
+      api/submitDemoOrder.ts # имитация отправки с обработкой отказа
+      ui/CheckoutForm.tsx    # форма, blur/submit, отправка и ошибки
+  entities/
+    product/                 # Product, проверка данных, query и карточка
+    charity/                 # Charity, проверка данных и query
+    cart/                    # позиции, reducer, лимиты, суммы и хранилище
+    order/                   # подтверждение и снимок заказа
+  shared/
+    api/demoClient.ts        # общая загрузка JSON и сетевые ошибки
+    lib/                     # денежные суммы и проверки значений
+    ui/                      # Page, EmptyState и AsyncState
+  main.tsx                   # подключение React, темы и базовых стилей
+```
+
+Направление зависимостей: `app → pages → features → entities → shared`.
+Страницы собирают действия и представления сущностей. Общий код не импортирует
+страницы. Связанные сущности могут использовать типы друг друга (заказ содержит
+позиции корзины, позиция содержит товар); это осознанное упрощение FSD.
+Карточка товара получает действие через prop `action`, поэтому не зависит от
+features/cart. Массивы товаров и организаций не дублируются в компонентах.
+
+## Данные и состояние
+
+- Единственный источник демоданных: `public/demo/products.json` и `charities.json`.
+- Запросы реально проходят через fetch. TanStack Query разделяет кэш по ключам,
+  объединяет запросы, передаёт AbortSignal и хранит loading/error/success.
+  Автоматические повторы отключены, для ошибки есть кнопка «Повторить».
+- CartProvider и страницы используют один query товаров; повторные потребители
+  получают общий кэш. Входной JSON проверяется во время выполнения.
+- Корзина хранит количества по id под прежним ключом `pet-shop-cart-v1`.
+  Старый формат совместим. Повреждённые записи пропускаются, количества ограничены
+  диапазоном 1–10000. Неизвестные товары не отображаются. При недоступной загрузке
+  сохранённые количества не стираются.
+- Действия корзины проходят через reducer и внешний store. React подписывается
+  через useSyncExternalStore; storage изменяется обработчиками действий.
+- Поиск и категория находятся в query-параметрах URL, поэтому возвращаются при
+  переходе назад со страницы товара. Изменение фильтра не создаёт запись истории
+  на каждую введённую букву.
+- Последнее подтверждение хранится в sessionStorage до завершения сессии вкладки.
+  Имя, email и адрес из формы туда не записываются. Это не история заказов в БД.
+- Если запись в storage запрещена, пользователь видит предупреждение и может
+  продолжить покупки в текущей вкладке.
+
+## Сценарии и валидация
+
+1. Каталог: поиск без учёта регистра, категория, сброс фильтров, отсутствие результатов.
+2. Карточка/каталог: добавление товара с уведомлением, счётчик в шапке.
+3. Корзина: количество, удаление позиции, очистка с подтверждением, итог.
+4. Оформление: имя, email, адрес, необязательное пожертвование и выбор организации.
+5. Подтверждение `/order-success`: снимок товаров и сумм, обновление без потери данных.
+
+Форма управляемая. При потере фокуса проверяется поле, при отправке — все поля.
+Ошибки отображаются под полями и общей подсказкой. Проверяются обязательность,
+пробельные строки, длины, U+0000, email, сумма и существование выбранной организации.
+Пожертвование допускает точку или запятую, до двух знаков после разделителя,
+диапазон 0–9 999 999 999,99 ₽. Пустая сумма равна нулю. Отрицательные суммы,
+экспоненциальная запись и лишние знаки отклоняются. Денежная арифметика выполняется
+через целые копейки. Клиентская проверка не заменяет серверную при будущей интеграции.
+
+При отправке блокируются поля и кнопка, отображается ожидание; ref защищает от
+повторной отправки. Отказ сохраняет корзину и введённые данные для новой попытки.
+Уход со страницы отменяет запрос. Корзина очищается только после успешного ответа
+`public/demo/checkout.json`. Этот файл лишь имитирует подтверждение, заказ на сервере
+не создаётся.
+
+Для каталогов предусмотрены загрузка, ошибка, повтор и отсутствие данных.
+При отсутствии организаций покупка без пожертвования остаётся доступной.
+Для пустой корзины, неизвестного товара, отсутствующего подтверждения и неизвестного
+маршрута есть отдельные состояния. Все прежние маршруты сохранены.
+
+## Переходы и доступность
+
+- Плавное появление страницы и раскрытие выбора организации после ввода суммы.
+- Переходы диалога очистки и уведомления о добавлении товара.
+- Стили учитывают prefers-reduced-motion, меню и сетки адаптируются к узкому экрану.
+- Поля связаны с подписями и ошибками, кнопки количества имеют понятные aria-label.
+- При смене страницы обновляются заголовок вкладки и фокус основного содержимого.
+- Страницы загружаются через React.lazy/Suspense, уменьшая начальную сборку.
+
+## Автоматические проверки
+
+Один раз установите Chromium для Playwright:
+
+```powershell
+npm.cmd exec playwright install chromium
+```
+
+```powershell
+npm.cmd run lint
+npm.cmd test
+```
+
+`npm test` сначала собирает приложение, затем запускает тесты на production preview
+на `127.0.0.1:4173`. Порт должен быть свободен. Backend и PostgreSQL не нужны.
+
+В `tests/models.spec.ts` проверяются расчёты, reducer и валидация. Браузерные сценарии
+`tests/app.spec.ts` проходят на desktop Chromium и мобильном размере Pixel 7:
+фильтры и история, добавление, количество и удаление, совместимость storage,
+валидация, пожертвование, ожидание и ошибка отправки, повтор, подтверждение,
+загрузка/ошибка/пустые данные, fallback-страницы и reduced motion.
+Мобильный профиль — эмуляция в Chromium, а не физический телефон.
+
+Проверено 12.12.2026: сборка и линтер проходят; 24 теста успешны
+(4 проверки моделей и 10 браузерных сценариев на двух размерах экрана).
+Обновлены и визуально проверены скриншоты desktop/mobile. Предупреждение Vite
+о JavaScript-части больше 500 кБ устранено разделением страниц через React.lazy.
+
+При отказе Playwright сохраняет trace и HTML-отчёт в игнорируемые Git папки.
+Открыть отчёт: `npm.cmd exec playwright show-report`.
+
+Скриншоты для документации можно обновить после сборки:
+
+```powershell
+$env:UPDATE_SCREENSHOTS = '1'
+npm.cmd exec playwright test -- --grep "catalog filtering|cart actions|checkout field"
+Remove-Item Env:UPDATE_SCREENSHOTS
+```
+
+Снимки сохраняются в `docs/screenshots/*-desktop.png` и `*-mobile.png`.
+При развёртывании SPA сервер должен отдавать index.html для адресов страниц;
+JSON и остальные статические файлы при этом обслуживаются как файлы.
